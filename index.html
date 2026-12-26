@@ -1,0 +1,1848 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Notulen Rapat Digital</title>
+  <!-- Konfigurasi PWA (Progressive Web App) -->
+  <meta name="theme-color" content="#064e3b" />
+  <meta name="description" content="Aplikasi Notulen Rapat Digital resmi, terstruktur, siap cetak PDF, ekspor Word (.doc), dan dapat diinstall di HP/Laptop." />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Notulen Rapat" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="icon.svg" />
+  <link rel="apple-touch-icon" href="icon.svg" />
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <!-- Font Awesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+          },
+          colors: {
+            navy: {
+              50: '#ecfdf5',
+              100: '#d1fae5',
+              200: '#a7f3d0',
+              300: '#6ee7b7',
+              600: '#059669',
+              700: '#047857',
+              800: '#065f46',
+              900: '#064e3b',
+            },
+            gold: {
+              100: '#fef3c7',
+              300: '#fcd34d',
+              400: '#fbbf24',
+              500: '#f59e0b',
+              600: '#d97706',
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    body {
+      font-family: 'Inter', system-ui, sans-serif;
+      background-color: #f8fafc;
+      color: #1e293b;
+    }
+
+    .tab-btn {
+      transition: all 0.2s ease;
+    }
+
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f1f5f9;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+
+    @keyframes slideUpFade {
+      0% { opacity: 0; transform: translate(-50%, 16px); }
+      100% { opacity: 1; transform: translate(-50%, 0); }
+    }
+    .toast-animate {
+      animation: slideUpFade 0.25s ease-out forwards;
+    }
+
+    /* Styling Cetak / PDF */
+    @media print {
+      body {
+        background: #ffffff !important;
+        color: #000000 !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+      .no-print {
+        display: none !important;
+      }
+      .print-only-container {
+        display: block !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        box-shadow: none !important;
+        border: none !important;
+        max-width: 100% !important;
+        width: 100% !important;
+      }
+      #preview-paper {
+        box-shadow: none !important;
+        border: none !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        max-width: 100% !important;
+        border-radius: 0 !important;
+      }
+      .page-break-inside-avoid {
+        break-inside: avoid;
+        page-break-inside: avoid;
+      }
+      .page-break-before {
+        break-before: page;
+        page-break-before: always;
+      }
+      @page {
+        size: A4;
+        /* Margin lega untuk arsip/lubang map/staples: Atas 2cm, Kanan 2cm, Bawah 2cm, Kiri 3cm */
+        margin: 20mm 20mm 20mm 30mm;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Header & Navigasi -->
+  <header class="no-print sticky top-0 z-30 bg-navy-900 text-white shadow-md border-b-2 border-gold-500">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between py-3.5 gap-3">
+        <!-- Logo & Judul -->
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-white/10 border border-white/20 flex items-center justify-center text-white shrink-0">
+            <i class="fa-solid fa-file-signature text-lg"></i>
+          </div>
+          <div>
+            <h1 class="text-base sm:text-lg font-bold tracking-tight leading-tight">Notulen Rapat Digital</h1>
+            <p class="text-xs text-slate-300 leading-tight mt-0.5">Pencatatan Resmi, Terstruktur &amp; Siap Cetak PDF</p>
+          </div>
+        </div>
+
+        <!-- Tombol Aksi Cepat -->
+        <div class="flex flex-wrap items-center gap-2">
+          <button onclick="resetFormPrompt()" class="px-3 py-2 rounded-lg text-xs font-medium bg-white/10 hover:bg-white/20 text-white border border-white/15 transition flex items-center gap-1.5" title="Reset Formulir">
+            <i class="fa-solid fa-rotate-left"></i>
+            <span class="hidden sm:inline">Reset</span>
+          </button>
+          <button onclick="saveCurrentNotulen(true)" class="px-3.5 py-2 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm transition flex items-center gap-1.5" title="Simpan ke Riwayat">
+            <i class="fa-solid fa-floppy-disk"></i>
+            <span>Simpan</span>
+          </button>
+          <button onclick="copySummaryToClipboard()" class="px-3 py-2 rounded-lg text-xs font-medium bg-sky-600 hover:bg-sky-500 text-white shadow-sm transition flex items-center gap-1.5" title="Salin Ringkasan WhatsApp/Email">
+            <i class="fa-regular fa-copy"></i>
+            <span>Salin Ringkasan</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Tab Navigasi -->
+      <div class="flex items-center gap-1 border-t border-white/10 pt-2 overflow-x-auto">
+        <button id="tab-btn-form" onclick="switchTab('form')" class="tab-btn px-4 py-2.5 text-xs sm:text-sm font-semibold rounded-t-lg flex items-center gap-2 whitespace-nowrap bg-slate-50 text-navy-900">
+          <i class="fa-regular fa-pen-to-square"></i>
+          <span>Formulir Input</span>
+        </button>
+        <button id="tab-btn-preview" onclick="switchTab('preview')" class="tab-btn px-4 py-2.5 text-xs sm:text-sm font-medium rounded-t-lg flex items-center gap-2 whitespace-nowrap text-slate-300 hover:text-white hover:bg-white/5">
+          <i class="fa-regular fa-file-lines"></i>
+          <span>Pratinjau Dokumen</span>
+        </button>
+        <button id="tab-btn-history" onclick="switchTab('history')" class="tab-btn px-4 py-2.5 text-xs sm:text-sm font-medium rounded-t-lg flex items-center gap-2 whitespace-nowrap text-slate-300 hover:text-white hover:bg-white/5">
+          <i class="fa-solid fa-clock-rotate-left"></i>
+          <span>Riwayat Notulen</span>
+          <span id="history-count-badge" class="ml-1 px-1.5 py-0.5 text-[10px] rounded-full bg-white/15 text-white font-semibold">0</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Konten Utama -->
+  <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8">
+
+    <!-- Status Auto-save & Isi Contoh -->
+    <div class="no-print flex flex-wrap items-center justify-between gap-2 mb-5 text-xs text-slate-500">
+      <div class="flex items-center gap-2">
+        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white border border-slate-200 text-slate-600 font-medium shadow-xs">
+          <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+          <span id="autosave-status">Tersimpan otomatis di browser</span>
+        </span>
+        <span id="current-doc-badge" class="hidden sm:inline-block px-2.5 py-1 rounded-full bg-navy-50 text-navy-700 font-medium">Dokumen Baru</span>
+      </div>
+      <div class="flex items-center gap-3">
+        <button onclick="fillExampleData()" class="px-3 py-1.5 rounded-lg bg-white border border-navy-200 text-navy-800 hover:bg-navy-50 font-semibold transition flex items-center gap-1.5 shadow-xs">
+          <i class="fa-solid fa-wand-magic-sparkles text-sky-600"></i>
+          <span>Isi Contoh Data</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- ==================== TAB 1: FORMULIR INPUT ==================== -->
+    <section id="tab-form" class="space-y-6 no-print">
+
+      <!-- Bagian A: Informasi Pelaksanaan (Poin 1, 2, 3, 4) -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="px-5 py-4 bg-slate-50/80 border-b border-slate-200 flex items-center gap-3">
+          <span class="w-8 h-8 rounded-lg bg-navy-800 text-white text-sm font-bold flex items-center justify-center shrink-0">A</span>
+          <div>
+            <h2 class="text-sm sm:text-base font-bold text-slate-800">Informasi Pelaksanaan Rapat</h2>
+            <p class="text-xs text-slate-500">Poin 1 s.d. 4: Nama kegiatan, hari/tanggal otomatis, waktu, dan tempat rapat</p>
+          </div>
+        </div>
+        <div class="p-5 grid grid-cols-1 md:grid-cols-12 gap-4 sm:gap-5">
+          <!-- 1. Nama Kegiatan -->
+          <div class="md:col-span-12">
+            <label for="namaKegiatan" class="block text-xs font-semibold text-slate-700 uppercase tracking-wide mb-1.5">
+              1. Nama Kegiatan <span class="text-rose-500">*</span>
+            </label>
+            <input type="text" id="namaKegiatan" oninput="handleFieldChange()" placeholder="Contoh: Rapat Koordinasi Perencanaan Program Kerja Tahun 2027"
+              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-navy-600/30 focus:border-navy-600 transition" />
+          </div>
+
+          <!-- 2. Hari & Tanggal -->
+          <div class="md:col-span-6 grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label for="tanggal" class="block text-xs font-semibold text-slate-700 uppercase tracking-wide mb-1.5">
+                2. Tanggal Pelaksanaan
+              </label>
+              <input type="date" id="tanggal" oninput="handleDateChange()"
+                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-navy-600/30 focus:border-navy-600 transition" />
+            </div>
+            <div>
+              <label for="hari" class="block text-xs font-semibold text-slate-700 uppercase tracking-wide mb-1.5">
+                Hari (Otomatis)
+              </label>
+              <input type="text" id="hari" readonly placeholder="Otomatis terisi"
+                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-100 text-sm font-semibold text-navy-800 cursor-default" />
+            </div>
+          </div>
+
+          <!-- 3. Waktu Pelaksanaan -->
+          <div class="md:col-span-6 grid grid-cols-2 gap-3">
+            <div>
+              <label for="jamMulai" class="block text-xs font-semibold text-slate-700 uppercase tracking-wide mb-1.5">
+                3. Mulai Jam
+              </label>
+              <input type="time" id="jamMulai" oninput="handleFieldChange()"
+                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-navy-600/30 focus:border-navy-600 transition" />
+            </div>
+            <div>
+              <label for="jamSelesai" class="block text-xs font-semibold text-slate-700 uppercase tracking-wide mb-1.5">
+                Selesai Jam
+              </label>
+              <input type="time" id="jamSelesai" oninput="handleFieldChange()"
+                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-navy-600/30 focus:border-navy-600 transition" />
+            </div>
+          </div>
+
+          <!-- 4. Tempat Rapat -->
+          <div class="md:col-span-12">
+            <label for="tempatRapat" class="block text-xs font-semibold text-slate-700 uppercase tracking-wide mb-1.5">
+              4. Tempat Rapat
+            </label>
+            <div class="relative">
+              <span class="absolute inset-y-0 left-0 flex items-center pl-3.5 text-slate-400 pointer-events-none">
+                <i class="fa-solid fa-location-dot"></i>
+              </span>
+              <input type="text" id="tempatRapat" oninput="handleFieldChange()" placeholder="Contoh: Aula Kecamatan / Ruang Rapat Utama / Zoom Meeting"
+                class="w-full pl-9 pr-3.5 py-2.5 rounded-xl border border-slate-300 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-navy-600/30 focus:border-navy-600 transition" />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bagian B: Daftar Undangan & Kehadiran (Poin 5) -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="px-5 py-4 bg-slate-50/80 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <span class="w-8 h-8 rounded-lg bg-navy-800 text-white text-sm font-bold flex items-center justify-center shrink-0">5</span>
+            <div>
+              <h2 class="text-sm sm:text-base font-bold text-slate-800">Daftar Undangan &amp; Kehadiran</h2>
+              <p class="text-xs text-slate-500">Kalkulasi otomatis total diundang, hadir, tidak hadir, dan persentase</p>
+            </div>
+          </div>
+          <button onclick="addAttendanceRow()" class="px-3.5 py-2 rounded-xl bg-navy-800 hover:bg-navy-700 text-white text-xs font-semibold transition flex items-center justify-center gap-1.5 shrink-0">
+            <i class="fa-solid fa-plus"></i>
+            <span>Tambah Unsur</span>
+          </button>
+        </div>
+
+        <!-- Ringkasan KPI Kehadiran -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 divide-x divide-y sm:divide-y-0 divide-slate-200 border-b border-slate-200 bg-navy-50/40">
+          <div class="p-3 sm:p-4 text-center">
+            <p class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Total Diundang</p>
+            <p id="kpi-total-diundang" class="text-xl sm:text-2xl font-bold text-navy-900 mt-0.5">0</p>
+          </div>
+          <div class="p-3 sm:p-4 text-center">
+            <p class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Total Hadir</p>
+            <p id="kpi-total-hadir" class="text-xl sm:text-2xl font-bold text-emerald-700 mt-0.5">0</p>
+          </div>
+          <div class="p-3 sm:p-4 text-center">
+            <p class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Tidak Hadir</p>
+            <p id="kpi-total-tidak-hadir" class="text-xl sm:text-2xl font-bold text-rose-600 mt-0.5">0</p>
+          </div>
+          <div class="p-3 sm:p-4 text-center">
+            <p class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Persentase Hadir</p>
+            <p id="kpi-persentase" class="text-xl sm:text-2xl font-bold text-sky-700 mt-0.5">0%</p>
+          </div>
+        </div>
+
+        <div class="p-4 sm:p-5 overflow-x-auto">
+          <table class="w-full text-sm border-collapse min-w-[580px]">
+            <thead>
+              <tr class="text-left text-xs font-semibold uppercase tracking-wider text-slate-500 border-b border-slate-200">
+                <th class="pb-3 pr-2 w-10 text-center">No</th>
+                <th class="pb-3 px-2">Unsur / Instansi yang Diundang</th>
+                <th class="pb-3 px-2 w-24 text-center">Diundang</th>
+                <th class="pb-3 px-2 w-24 text-center">Hadir</th>
+                <th class="pb-3 px-2 w-24 text-center">Tdk Hadir</th>
+                <th class="pb-3 px-2 w-20 text-center">% Hadir</th>
+                <th class="pb-3 pl-2 w-12 text-center">Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="attendance-tbody" class="divide-y divide-slate-100">
+              <!-- Baris dinamis -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Bagian C: Rundown Acara (Poin 6) -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="px-5 py-4 bg-slate-50/80 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <span class="w-8 h-8 rounded-lg bg-navy-800 text-white text-sm font-bold flex items-center justify-center shrink-0">6</span>
+            <div>
+              <h2 class="text-sm sm:text-base font-bold text-slate-800">Rundown Acara &amp; Pengisi</h2>
+              <p class="text-xs text-slate-500">Susunan waktu, acara/kegiatan, serta pengisi/narasumber</p>
+            </div>
+          </div>
+          <button onclick="addRundownRow()" class="px-3.5 py-2 rounded-xl bg-navy-800 hover:bg-navy-700 text-white text-xs font-semibold transition flex items-center justify-center gap-1.5 shrink-0">
+            <i class="fa-solid fa-plus"></i>
+            <span>Tambah Agenda</span>
+          </button>
+        </div>
+
+        <div class="p-4 sm:p-5 overflow-x-auto">
+          <table class="w-full text-sm border-collapse min-w-[560px]">
+            <thead>
+              <tr class="text-left text-xs font-semibold uppercase tracking-wider text-slate-500 border-b border-slate-200">
+                <th class="pb-3 pr-2 w-10 text-center">No</th>
+                <th class="pb-3 px-2 w-36">Waktu / Jam</th>
+                <th class="pb-3 px-2">Acara / Kegiatan</th>
+                <th class="pb-3 px-2 w-52">Pengisi / Narasumber</th>
+                <th class="pb-3 pl-2 w-12 text-center">Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="rundown-tbody" class="divide-y divide-slate-100">
+              <!-- Baris dinamis -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Bagian D: Sambutan Dinamis (Poin 7) -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="px-5 py-4 bg-slate-50/80 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <span class="w-8 h-8 rounded-lg bg-navy-800 text-white text-sm font-bold flex items-center justify-center shrink-0">7</span>
+            <div>
+              <h2 class="text-sm sm:text-base font-bold text-slate-800">Isi Sambutan</h2>
+              <p class="text-xs text-slate-500">Fleksibel — tambahkan sebanyak sambutan yang ada beserta nama &amp; jabatan pemberi sambutan</p>
+            </div>
+          </div>
+          <button onclick="addSambutanRow()" class="px-3.5 py-2 rounded-xl bg-navy-800 hover:bg-navy-700 text-white text-xs font-semibold transition flex items-center justify-center gap-1.5 shrink-0">
+            <i class="fa-solid fa-plus"></i>
+            <span>Tambah Sambutan</span>
+          </button>
+        </div>
+        <div class="p-5 space-y-4" id="sambutan-list">
+          <!-- Baris dinamis sambutan -->
+        </div>
+      </div>
+
+      <!-- Bagian E: Rapat Pembahasan (Poin 8) -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="px-5 py-4 bg-slate-50/80 border-b border-slate-200 flex items-center gap-3">
+          <span class="w-8 h-8 rounded-lg bg-navy-800 text-white text-sm font-bold flex items-center justify-center shrink-0">8</span>
+          <div>
+            <h2 class="text-sm sm:text-base font-bold text-slate-800">Rapat Pembahasan</h2>
+            <p class="text-xs text-slate-500">Uraian lengkap jalannya diskusi dan materi pembahasan rapat</p>
+          </div>
+        </div>
+        <div class="p-5">
+          <textarea id="pembahasan" rows="7" oninput="handleFieldChange()" placeholder="Tuliskan uraian pembahasan rapat secara lengkap dan terstruktur..."
+            class="w-full px-3.5 py-3 rounded-xl border border-slate-300 text-sm text-slate-800 leading-relaxed focus:outline-none focus:ring-2 focus:ring-navy-600/30 focus:border-navy-600 transition"></textarea>
+        </div>
+      </div>
+
+      <!-- Bagian F: Usulan Dinamis (Poin 9) -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="px-5 py-4 bg-slate-50/80 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <span class="w-8 h-8 rounded-lg bg-navy-800 text-white text-sm font-bold flex items-center justify-center shrink-0">9</span>
+            <div>
+              <h2 class="text-sm sm:text-base font-bold text-slate-800">Usulan / Masukan Peserta</h2>
+              <p class="text-xs text-slate-500">Tambahkan poin usulan beserta nama pengusul/unsur (opsional)</p>
+            </div>
+          </div>
+          <button onclick="addUsulanRow()" class="px-3.5 py-2 rounded-xl bg-navy-800 hover:bg-navy-700 text-white text-xs font-semibold transition flex items-center justify-center gap-1.5 shrink-0">
+            <i class="fa-solid fa-plus"></i>
+            <span>Tambah Usulan</span>
+          </button>
+        </div>
+        <div class="p-5 space-y-3" id="usulan-list">
+          <!-- Baris dinamis usulan -->
+        </div>
+      </div>
+
+      <!-- Bagian G: Hasil Rapat & Rekomendasi (Poin 10 & 11) -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="px-5 py-4 bg-slate-50/80 border-b border-slate-200 flex items-center gap-3">
+            <span class="w-8 h-8 rounded-lg bg-navy-800 text-white text-sm font-bold flex items-center justify-center shrink-0">10</span>
+            <div>
+              <h2 class="text-sm sm:text-base font-bold text-slate-800">Hasil Rapat / Keputusan</h2>
+              <p class="text-xs text-slate-500">Keputusan akhir yang disepakati bersama</p>
+            </div>
+          </div>
+          <div class="p-5">
+            <textarea id="hasilRapat" rows="6" oninput="handleFieldChange()" placeholder="Tuliskan keputusan atau hasil akhir rapat..."
+              class="w-full px-3.5 py-3 rounded-xl border border-slate-300 text-sm text-slate-800 leading-relaxed focus:outline-none focus:ring-2 focus:ring-navy-600/30 focus:border-navy-600 transition"></textarea>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="px-5 py-4 bg-slate-50/80 border-b border-slate-200 flex items-center gap-3">
+            <span class="w-8 h-8 rounded-lg bg-navy-800 text-white text-sm font-bold flex items-center justify-center shrink-0">11</span>
+            <div>
+              <h2 class="text-sm sm:text-base font-bold text-slate-800">Rekomendasi Tindak Lanjut</h2>
+              <p class="text-xs text-slate-500">Saran dan langkah tindak lanjut pascarapat</p>
+            </div>
+          </div>
+          <div class="p-5">
+            <textarea id="rekomendasi" rows="6" oninput="handleFieldChange()" placeholder="Tuliskan rekomendasi tindak lanjut, penanggung jawab, atau tenggat waktu..."
+              class="w-full px-3.5 py-3 rounded-xl border border-slate-300 text-sm text-slate-800 leading-relaxed focus:outline-none focus:ring-2 focus:ring-navy-600/30 focus:border-navy-600 transition"></textarea>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bagian H: Pengesahan / Tanda Tangan -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="px-5 py-4 bg-slate-50/80 border-b border-slate-200 flex items-center gap-3">
+          <span class="w-8 h-8 rounded-lg bg-navy-800 text-white text-sm font-bold flex items-center justify-center shrink-0"><i class="fa-solid fa-signature text-xs"></i></span>
+          <div>
+            <h2 class="text-sm sm:text-base font-bold text-slate-800">Pengesahan Dokumen (Pimpinan Rapat &amp; Notulen)</h2>
+            <p class="text-xs text-slate-500">Langsung muncul otomatis pada blok tanda tangan kiri dan kanan di dokumen resmi</p>
+          </div>
+        </div>
+        <div class="p-5 grid grid-cols-1 md:grid-cols-2 gap-6">
+          <!-- Pimpinan Rapat -->
+          <div class="p-4 rounded-xl bg-slate-50/70 border border-slate-200 space-y-3">
+            <h3 class="text-xs font-bold uppercase tracking-wide text-navy-800 flex items-center gap-1.5">
+              <i class="fa-solid fa-user-tie"></i> Pimpinan Rapat (Tanda Tangan Kiri)
+            </h3>
+            <div>
+              <label for="pimpinanNama" class="block text-xs font-semibold text-slate-600 mb-1">Nama Pimpinan Rapat</label>
+              <input type="text" id="pimpinanNama" oninput="handleFieldChange()" placeholder="Contoh: Ir. Siti Rahmawati, M.Si."
+                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-navy-600/30 focus:border-navy-600 transition" />
+            </div>
+            <div>
+              <label for="pimpinanJabatan" class="block text-xs font-semibold text-slate-600 mb-1">Jabatan (Opsional)</label>
+              <input type="text" id="pimpinanJabatan" oninput="handleFieldChange()" placeholder="Contoh: Camat / Kepala Dinas"
+                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-navy-600/30 focus:border-navy-600 transition" />
+            </div>
+          </div>
+
+          <!-- Notulen -->
+          <div class="p-4 rounded-xl bg-slate-50/70 border border-slate-200 space-y-3">
+            <h3 class="text-xs font-bold uppercase tracking-wide text-navy-800 flex items-center gap-1.5">
+              <i class="fa-solid fa-pen-nib"></i> Notulen / Pencatat (Tanda Tangan Kanan)
+            </h3>
+            <div>
+              <label for="notulenNama" class="block text-xs font-semibold text-slate-600 mb-1">Nama Notulen</label>
+              <input type="text" id="notulenNama" oninput="handleFieldChange()" placeholder="Contoh: Budi Santoso, S.Kom."
+                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-navy-600/30 focus:border-navy-600 transition" />
+            </div>
+            <div>
+              <label for="notulenJabatan" class="block text-xs font-semibold text-slate-600 mb-1">Jabatan (Opsional)</label>
+              <input type="text" id="notulenJabatan" oninput="handleFieldChange()" placeholder="Contoh: Sekretaris / Staf Administrasi"
+                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-navy-600/30 focus:border-navy-600 transition" />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bagian I: Lampiran Foto Dokumentasi Rapat -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="px-5 py-4 bg-slate-50/80 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <span class="w-8 h-8 rounded-lg bg-navy-800 text-white text-sm font-bold flex items-center justify-center shrink-0"><i class="fa-regular fa-images text-xs"></i></span>
+            <div>
+              <h2 class="text-sm sm:text-base font-bold text-slate-800">Lampiran Foto Dokumentasi (Opsional)</h2>
+              <p class="text-xs text-slate-500">Unggah 2–4 foto kegiatan beserta keterangan singkat. Otomatis tersusun di halaman lampiran cetak &amp; Word.</p>
+            </div>
+          </div>
+          <label class="px-3.5 py-2 rounded-xl bg-navy-800 hover:bg-navy-700 text-white text-xs font-semibold transition flex items-center justify-center gap-1.5 shrink-0 cursor-pointer">
+            <i class="fa-solid fa-upload"></i>
+            <span>Pilih Foto</span>
+            <input type="file" id="foto-input" accept="image/*" multiple class="hidden" onchange="handleFotoUpload(event)" />
+          </label>
+        </div>
+        <div class="p-5">
+          <div id="foto-list" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <!-- Kartu foto dinamis -->
+          </div>
+        </div>
+      </div>
+
+      <!-- Tombol Aksi Bawah -->
+      <div class="flex flex-col sm:flex-row items-center justify-between gap-3 pt-2 pb-6">
+        <button onclick="resetFormPrompt()" class="w-full sm:w-auto px-5 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-sm font-medium transition flex items-center justify-center gap-2">
+          <i class="fa-solid fa-rotate-left"></i>
+          <span>Reset Formulir</span>
+        </button>
+        <div class="flex flex-col sm:flex-row w-full sm:w-auto gap-2.5">
+          <button onclick="saveCurrentNotulen(true)" class="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold shadow-sm transition flex items-center justify-center gap-2">
+            <i class="fa-solid fa-floppy-disk"></i>
+            <span>Simpan ke Riwayat</span>
+          </button>
+          <button onclick="switchTab('preview')" class="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-navy-800 hover:bg-navy-700 text-white text-sm font-semibold shadow-sm transition flex items-center justify-center gap-2">
+            <i class="fa-regular fa-file-lines"></i>
+            <span>Lihat Pratinjau Dokumen</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: PRATINJAU DOKUMEN RESMI ==================== -->
+    <section id="tab-preview" class="hidden print-only-container">
+      <div class="no-print flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 mb-5 bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+        <div>
+          <h2 class="text-sm font-bold text-slate-800">Mode Pratinjau Dokumen Resmi</h2>
+          <p class="text-xs text-slate-500">Siap dicetak PDF atau diunduh sebagai file Word (.doc) untuk diedit lebih lanjut.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button onclick="copySummaryToClipboard()" class="px-4 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition flex items-center gap-1.5">
+            <i class="fa-regular fa-copy"></i>
+            <span>Salin Ringkasan</span>
+          </button>
+          <button onclick="exportToWord()" class="px-4 py-2 rounded-xl bg-sky-700 hover:bg-sky-600 text-white text-xs font-semibold shadow-sm transition flex items-center gap-1.5">
+            <i class="fa-regular fa-file-word"></i>
+            <span>Unduh Word (.doc)</span>
+          </button>
+          <button onclick="window.print()" class="px-4 py-2 rounded-xl bg-navy-800 hover:bg-navy-700 text-white text-xs font-semibold shadow-sm transition flex items-center gap-1.5">
+            <i class="fa-solid fa-print"></i>
+            <span>Cetak / Simpan PDF</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Kertas Dokumen -->
+      <div id="preview-paper" class="bg-white max-w-4xl mx-auto pt-8 pb-8 pr-8 pl-12 sm:pt-12 sm:pb-12 sm:pr-12 sm:pl-16 md:pl-20 rounded-2xl border border-slate-200 shadow-sm text-slate-900">
+        <!-- Dirender oleh renderPreview() -->
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: RIWAYAT NOTULEN ==================== -->
+    <section id="tab-history" class="hidden no-print space-y-5">
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="px-5 py-4 bg-slate-50/80 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-base font-bold text-slate-800">Riwayat Notulen Tersimpan</h2>
+            <p class="text-xs text-slate-500">Data tersimpan secara lokal di browser perangkat Anda (localStorage)</p>
+          </div>
+          <button onclick="resetFormPrompt()" class="px-4 py-2 rounded-xl bg-navy-800 hover:bg-navy-700 text-white text-xs font-semibold transition flex items-center justify-center gap-1.5 shrink-0">
+            <i class="fa-solid fa-plus"></i>
+            <span>Buat Notulen Baru</span>
+          </button>
+        </div>
+        <div id="history-list" class="p-5 space-y-3">
+          <!-- Dirender oleh renderHistoryList() -->
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="no-print fixed bottom-6 left-1/2 -translate-x-1/2 z-50 hidden">
+    <div class="toast-animate px-4 py-2.5 rounded-xl shadow-lg text-xs sm:text-sm font-medium flex items-center gap-2 bg-navy-900 text-white">
+      <i id="toast-icon" class="fa-solid fa-circle-check text-emerald-400"></i>
+      <span id="toast-message">Pesan</span>
+    </div>
+  </div>
+
+  <!-- Custom Confirm Modal -->
+  <div id="confirm-modal" class="no-print fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-sm w-full p-6 border border-slate-200">
+      <div class="w-11 h-11 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center mb-4">
+        <i class="fa-solid fa-triangle-exclamation text-lg"></i>
+      </div>
+      <h3 id="confirm-title" class="text-base font-bold text-slate-900 mb-1.5">Konfirmasi</h3>
+      <p id="confirm-desc" class="text-sm text-slate-600 mb-6">Apakah Anda yakin ingin melanjutkan?</p>
+      <div class="flex items-center justify-end gap-2.5">
+        <button onclick="closeConfirmModal()" class="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 hover:bg-slate-50 text-xs font-semibold transition">Batal</button>
+        <button id="confirm-ok-btn" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold transition">Ya, Lanjutkan</button>
+      </div>
+    </div>
+  </div>
+
+  <footer class="no-print mt-auto border-t border-slate-200 bg-white py-4">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
+      <span>&copy; 2026 Aplikasi Notulen Rapat Digital</span>
+      <span>Penyimpanan Lokal Aman &bull; Format Dokumen Resmi Siap Cetak PDF</span>
+    </div>
+  </footer>
+
+  <script>
+    // ==================== KONSTANTA & STATE ====================
+    const STORAGE_HISTORY_KEY = 'notulen_rapat_history_v2';
+    const STORAGE_DRAFT_KEY = 'notulen_rapat_draft_v2';
+    const HARI_INDONESIA = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+    const BULAN_INDONESIA = [
+      'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+      'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
+    ];
+
+    let currentDoc = createEmptyDoc();
+    let historyList = [];
+    let autosaveTimer = null;
+    let confirmCallback = null;
+
+    function createEmptyDoc() {
+      const today = new Date();
+      const yyyy = today.getFullYear();
+      const mm = String(today.getMonth() + 1).padStart(2, '0');
+      const dd = String(today.getDate()).padStart(2, '0');
+      const isoDate = `${yyyy}-${mm}-${dd}`;
+      return {
+        id: null,
+        updatedAt: new Date().toISOString(),
+        namaKegiatan: '',
+        tanggal: isoDate,
+        hari: getDayNameFromISO(isoDate),
+        jamMulai: '09:00',
+        jamSelesai: '12:00',
+        tempatRapat: '',
+        undangan: [{ unsur: '', diundang: 0, hadir: 0 }],
+        rundown: [{ waktu: '', agenda: '', pengisi: '' }],
+        sambutan: [{ nama: '', jabatan: '', isi: '' }],
+        pembahasan: '',
+        usulan: [{ isi: '', pengusul: '' }],
+        hasilRapat: '',
+        rekomendasi: '',
+        pimpinanNama: '',
+        pimpinanJabatan: '',
+        notulenNama: '',
+        notulenJabatan: '',
+        fotos: []
+      };
+    }
+
+    // ==================== INISIALISASI ====================
+    function initApp() {
+      try {
+        const rawHistory = localStorage.getItem(STORAGE_HISTORY_KEY);
+        historyList = rawHistory ? JSON.parse(rawHistory) : [];
+      } catch (e) {
+        historyList = [];
+      }
+
+      try {
+        const rawDraft = localStorage.getItem(STORAGE_DRAFT_KEY);
+        if (rawDraft) {
+          const parsed = JSON.parse(rawDraft);
+          if (parsed && typeof parsed === 'object') {
+            currentDoc = { ...createEmptyDoc(), ...parsed };
+            // Migrasi otomatis dari format sambutan statis lama ke array dinamis
+            if (!Array.isArray(currentDoc.sambutan)) {
+              const migrated = [];
+              if (parsed.sambutan1Nama || parsed.sambutan1Jabatan || parsed.sambutan1Isi) {
+                migrated.push({
+                  nama: parsed.sambutan1Nama || '',
+                  jabatan: parsed.sambutan1Jabatan || '',
+                  isi: parsed.sambutan1Isi || ''
+                });
+              }
+              if (parsed.sambutan2Nama || parsed.sambutan2Jabatan || parsed.sambutan2Isi) {
+                migrated.push({
+                  nama: parsed.sambutan2Nama || '',
+                  jabatan: parsed.sambutan2Jabatan || '',
+                  isi: parsed.sambutan2Isi || ''
+                });
+              }
+              currentDoc.sambutan = migrated.length > 0 ? migrated : [{ nama: '', jabatan: '', isi: '' }];
+            }
+            // Migrasi jika usulan masih berupa array string
+            if (Array.isArray(currentDoc.usulan)) {
+              currentDoc.usulan = currentDoc.usulan.map(u => typeof u === 'string' ? { isi: u, pengusul: '' } : { isi: u.isi || '', pengusul: u.pengusul || '' });
+            }
+            if (!Array.isArray(currentDoc.fotos)) {
+              currentDoc.fotos = [];
+            }
+          }
+        }
+      } catch (e) {
+        currentDoc = createEmptyDoc();
+      }
+
+      syncFormFromState();
+      updateHistoryBadge();
+      renderHistoryList();
+    }
+
+    // ==================== HELPER TANGGAL ====================
+    function getDayNameFromISO(isoDate) {
+      if (!isoDate) return '';
+      const parts = isoDate.split('-');
+      if (parts.length !== 3) return '';
+      const d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+      return isNaN(d.getTime()) ? '' : HARI_INDONESIA[d.getDay()];
+    }
+
+    function formatDateIndonesia(isoDate) {
+      if (!isoDate) return '-';
+      const parts = isoDate.split('-');
+      if (parts.length !== 3) return isoDate;
+      return `${Number(parts[2])} ${BULAN_INDONESIA[Number(parts[1]) - 1] || ''} ${parts[0]}`;
+    }
+
+    // ==================== SINKRONISASI FORM ====================
+    function syncFormFromState() {
+      document.getElementById('namaKegiatan').value = currentDoc.namaKegiatan || '';
+      document.getElementById('tanggal').value = currentDoc.tanggal || '';
+      currentDoc.hari = getDayNameFromISO(currentDoc.tanggal);
+      document.getElementById('hari').value = currentDoc.hari || '';
+      document.getElementById('jamMulai').value = currentDoc.jamMulai || '';
+      document.getElementById('jamSelesai').value = currentDoc.jamSelesai || '';
+      document.getElementById('tempatRapat').value = currentDoc.tempatRapat || '';
+
+      document.getElementById('pembahasan').value = currentDoc.pembahasan || '';
+      document.getElementById('hasilRapat').value = currentDoc.hasilRapat || '';
+      document.getElementById('rekomendasi').value = currentDoc.rekomendasi || '';
+
+      document.getElementById('pimpinanNama').value = currentDoc.pimpinanNama || '';
+      document.getElementById('pimpinanJabatan').value = currentDoc.pimpinanJabatan || '';
+      document.getElementById('notulenNama').value = currentDoc.notulenNama || '';
+      document.getElementById('notulenJabatan').value = currentDoc.notulenJabatan || '';
+
+      const badge = document.getElementById('current-doc-badge');
+      badge.textContent = currentDoc.id ? 'Mengedit Riwayat' : 'Dokumen Baru';
+
+      renderAttendanceRows();
+      renderRundownRows();
+      renderSambutanRows();
+      renderUsulanRows();
+      renderFotoList();
+      updateAttendanceTotals();
+    }
+
+    function handleDateChange() {
+      currentDoc.tanggal = document.getElementById('tanggal').value;
+      currentDoc.hari = getDayNameFromISO(currentDoc.tanggal);
+      document.getElementById('hari').value = currentDoc.hari;
+      scheduleAutoSave();
+    }
+
+    function handleFieldChange() {
+      currentDoc.namaKegiatan = document.getElementById('namaKegiatan').value;
+      currentDoc.jamMulai = document.getElementById('jamMulai').value;
+      currentDoc.jamSelesai = document.getElementById('jamSelesai').value;
+      currentDoc.tempatRapat = document.getElementById('tempatRapat').value;
+
+      currentDoc.pembahasan = document.getElementById('pembahasan').value;
+      currentDoc.hasilRapat = document.getElementById('hasilRapat').value;
+      currentDoc.rekomendasi = document.getElementById('rekomendasi').value;
+
+      currentDoc.pimpinanNama = document.getElementById('pimpinanNama').value;
+      currentDoc.pimpinanJabatan = document.getElementById('pimpinanJabatan').value;
+      currentDoc.notulenNama = document.getElementById('notulenNama').value;
+      currentDoc.notulenJabatan = document.getElementById('notulenJabatan').value;
+      scheduleAutoSave();
+    }
+
+    function scheduleAutoSave() {
+      const statusEl = document.getElementById('autosave-status');
+      statusEl.textContent = 'Menyimpan...';
+      if (autosaveTimer) clearTimeout(autosaveTimer);
+      autosaveTimer = setTimeout(() => {
+        currentDoc.updatedAt = new Date().toISOString();
+        try {
+          localStorage.setItem(STORAGE_DRAFT_KEY, JSON.stringify(currentDoc));
+          statusEl.textContent = 'Tersimpan otomatis di browser';
+        } catch (e) {
+          statusEl.textContent = 'Gagal menyimpan otomatis';
+        }
+      }, 400);
+    }
+
+    // ==================== TABEL UNDANGAN & KEHADIRAN (POIN 5) ====================
+    function renderAttendanceRows() {
+      const tbody = document.getElementById('attendance-tbody');
+      if (!Array.isArray(currentDoc.undangan) || currentDoc.undangan.length === 0) {
+        currentDoc.undangan = [{ unsur: '', diundang: 0, hadir: 0 }];
+      }
+
+      tbody.innerHTML = currentDoc.undangan.map((item, idx) => {
+        const diundang = Number(item.diundang) || 0;
+        const hadir = Number(item.hadir) || 0;
+        const tidakHadir = Math.max(0, diundang - hadir);
+        const pct = diundang > 0 ? Math.round((hadir / diundang) * 100) : 0;
+        return `
+          <tr class="hover:bg-slate-50/70 transition">
+            <td class="py-2.5 pr-2 text-center text-xs font-semibold text-slate-500">${idx + 1}</td>
+            <td class="py-2.5 px-2">
+              <input type="text" value="${escapeAttr(item.unsur)}" oninput="updateAttendanceItem(${idx}, 'unsur', this.value)"
+                placeholder="Contoh: Perwakilan Dinas / RT / Pengurus"
+                class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-navy-600/30 focus:border-navy-600" />
+            </td>
+            <td class="py-2.5 px-2">
+              <input type="number" min="0" value="${diundang}" oninput="updateAttendanceItem(${idx}, 'diundang', this.value)"
+                class="w-full px-2 py-2 rounded-lg border border-slate-300 text-sm text-center font-medium focus:outline-none focus:ring-2 focus:ring-navy-600/30 focus:border-navy-600" />
+            </td>
+            <td class="py-2.5 px-2">
+              <input type="number" min="0" value="${hadir}" oninput="updateAttendanceItem(${idx}, 'hadir', this.value)"
+                class="w-full px-2 py-2 rounded-lg border border-slate-300 text-sm text-center font-medium text-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500" />
+            </td>
+            <td class="py-2.5 px-2 text-center">
+              <span id="att-abs-${idx}" class="text-sm font-semibold text-rose-600">${tidakHadir}</span>
+            </td>
+            <td class="py-2.5 px-2 text-center">
+              <span id="att-pct-${idx}" class="inline-block px-2 py-1 rounded-md text-xs font-semibold ${pct >= 80 ? 'bg-emerald-50 text-emerald-700' : pct >= 50 ? 'bg-amber-50 text-amber-700' : 'bg-slate-100 text-slate-600'}">
+                ${pct}%
+              </span>
+            </td>
+            <td class="py-2.5 pl-2 text-center">
+              <button onclick="removeAttendanceRow(${idx})" class="w-8 h-8 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition" title="Hapus baris">
+                <i class="fa-regular fa-trash-can"></i>
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function updateAttendanceItem(idx, field, val) {
+      if (!currentDoc.undangan[idx]) return;
+      if (field === 'unsur') {
+        currentDoc.undangan[idx].unsur = val;
+      } else {
+        const num = Math.max(0, parseInt(val, 10) || 0);
+        currentDoc.undangan[idx][field] = num;
+        const diundang = Number(currentDoc.undangan[idx].diundang) || 0;
+        const hadir = Number(currentDoc.undangan[idx].hadir) || 0;
+        const tidakHadir = Math.max(0, diundang - hadir);
+        const pct = diundang > 0 ? Math.round((hadir / diundang) * 100) : 0;
+
+        const absEl = document.getElementById(`att-abs-${idx}`);
+        if (absEl) absEl.textContent = tidakHadir;
+
+        const pctEl = document.getElementById(`att-pct-${idx}`);
+        if (pctEl) {
+          pctEl.textContent = `${pct}%`;
+          pctEl.className = `inline-block px-2 py-1 rounded-md text-xs font-semibold ${pct >= 80 ? 'bg-emerald-50 text-emerald-700' : pct >= 50 ? 'bg-amber-50 text-amber-700' : 'bg-slate-100 text-slate-600'}`;
+        }
+        updateAttendanceTotals();
+      }
+      scheduleAutoSave();
+    }
+
+    function updateAttendanceTotals() {
+      let totalDiundang = 0;
+      let totalHadir = 0;
+      (currentDoc.undangan || []).forEach(item => {
+        totalDiundang += Number(item.diundang) || 0;
+        totalHadir += Number(item.hadir) || 0;
+      });
+      const totalTidakHadir = Math.max(0, totalDiundang - totalHadir);
+      const pct = totalDiundang > 0 ? Math.round((totalHadir / totalDiundang) * 100) : 0;
+
+      document.getElementById('kpi-total-diundang').textContent = totalDiundang;
+      document.getElementById('kpi-total-hadir').textContent = totalHadir;
+      document.getElementById('kpi-total-tidak-hadir').textContent = totalTidakHadir;
+      document.getElementById('kpi-persentase').textContent = `${pct}%`;
+    }
+
+    function addAttendanceRow() {
+      currentDoc.undangan.push({ unsur: '', diundang: 0, hadir: 0 });
+      renderAttendanceRows();
+      updateAttendanceTotals();
+      scheduleAutoSave();
+    }
+
+    function removeAttendanceRow(idx) {
+      if (currentDoc.undangan.length <= 1) {
+        currentDoc.undangan[0] = { unsur: '', diundang: 0, hadir: 0 };
+      } else {
+        currentDoc.undangan.splice(idx, 1);
+      }
+      renderAttendanceRows();
+      updateAttendanceTotals();
+      scheduleAutoSave();
+    }
+
+    // ==================== TABEL RUNDOWN ACARA (POIN 6) ====================
+    function renderRundownRows() {
+      const tbody = document.getElementById('rundown-tbody');
+      if (!Array.isArray(currentDoc.rundown) || currentDoc.rundown.length === 0) {
+        currentDoc.rundown = [{ waktu: '', agenda: '', pengisi: '' }];
+      }
+
+      tbody.innerHTML = currentDoc.rundown.map((item, idx) => `
+        <tr class="hover:bg-slate-50/70 transition">
+          <td class="py-2.5 pr-2 text-center text-xs font-semibold text-slate-500">${idx + 1}</td>
+          <td class="py-2.5 px-2">
+            <input type="text" value="${escapeAttr(item.waktu)}" oninput="updateRundownItem(${idx}, 'waktu', this.value)"
+              placeholder="09.00 - 09.15"
+              class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-navy-600/30 focus:border-navy-600" />
+          </td>
+          <td class="py-2.5 px-2">
+            <input type="text" value="${escapeAttr(item.agenda)}" oninput="updateRundownItem(${idx}, 'agenda', this.value)"
+              placeholder="Contoh: Pembukaan dan Doa"
+              class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-navy-600/30 focus:border-navy-600" />
+          </td>
+          <td class="py-2.5 px-2">
+            <input type="text" value="${escapeAttr(item.pengisi)}" oninput="updateRundownItem(${idx}, 'pengisi', this.value)"
+              placeholder="Contoh: MC / Narasumber"
+              class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-navy-600/30 focus:border-navy-600" />
+          </td>
+          <td class="py-2.5 pl-2 text-center">
+            <button onclick="removeRundownRow(${idx})" class="w-8 h-8 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition" title="Hapus agenda">
+              <i class="fa-regular fa-trash-can"></i>
+            </button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function updateRundownItem(idx, field, val) {
+      if (!currentDoc.rundown[idx]) return;
+      currentDoc.rundown[idx][field] = val;
+      scheduleAutoSave();
+    }
+
+    function addRundownRow() {
+      currentDoc.rundown.push({ waktu: '', agenda: '', pengisi: '' });
+      renderRundownRows();
+      scheduleAutoSave();
+    }
+
+    function removeRundownRow(idx) {
+      if (currentDoc.rundown.length <= 1) {
+        currentDoc.rundown[0] = { waktu: '', agenda: '', pengisi: '' };
+      } else {
+        currentDoc.rundown.splice(idx, 1);
+      }
+      renderRundownRows();
+      scheduleAutoSave();
+    }
+
+    // ==================== DAFTAR SAMBUTAN DINAMIS (POIN 7) ====================
+    function renderSambutanRows() {
+      const container = document.getElementById('sambutan-list');
+      if (!Array.isArray(currentDoc.sambutan) || currentDoc.sambutan.length === 0) {
+        currentDoc.sambutan = [{ nama: '', jabatan: '', isi: '' }];
+      }
+
+      container.innerHTML = currentDoc.sambutan.map((item, idx) => `
+        <div class="p-4 rounded-xl bg-slate-50/70 border border-slate-200 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="text-xs font-bold uppercase tracking-wide text-navy-800 flex items-center gap-2">
+              <span class="w-6 h-6 rounded-md bg-navy-800 text-white text-[11px] font-bold flex items-center justify-center">${idx + 1}</span>
+              <span>Sambutan ${idx + 1}</span>
+            </h3>
+            <button onclick="removeSambutanRow(${idx})" class="px-2.5 py-1 rounded-lg text-xs font-medium text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition flex items-center gap-1" title="Hapus sambutan">
+              <i class="fa-regular fa-trash-can"></i>
+              <span class="hidden sm:inline">Hapus</span>
+            </button>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Nama Pemberi Sambutan (Opsional)</label>
+              <input type="text" value="${escapeAttr(item.nama)}" oninput="updateSambutanItem(${idx}, 'nama', this.value)"
+                placeholder="Contoh: Drs. Ahmad Fauzi"
+                class="w-full px-3.5 py-2 rounded-lg border border-slate-300 bg-white text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-navy-600/30 focus:border-navy-600 transition" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Jabatan (Opsional)</label>
+              <input type="text" value="${escapeAttr(item.jabatan)}" oninput="updateSambutanItem(${idx}, 'jabatan', this.value)"
+                placeholder="Contoh: Ketua Panitia"
+                class="w-full px-3.5 py-2 rounded-lg border border-slate-300 bg-white text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-navy-600/30 focus:border-navy-600 transition" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Uraian Isi Sambutan ${idx + 1}</label>
+            <textarea rows="4" oninput="updateSambutanItem(${idx}, 'isi', this.value)"
+              placeholder="Tuliskan poin-poin penting atau isi sambutan ke-${idx + 1}..."
+              class="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 bg-white text-sm text-slate-800 leading-relaxed focus:outline-none focus:ring-2 focus:ring-navy-600/30 focus:border-navy-600 transition">${escapeHtml(item.isi)}</textarea>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function updateSambutanItem(idx, field, val) {
+      if (!currentDoc.sambutan[idx]) return;
+      currentDoc.sambutan[idx][field] = val;
+      scheduleAutoSave();
+    }
+
+    function addSambutanRow() {
+      currentDoc.sambutan.push({ nama: '', jabatan: '', isi: '' });
+      renderSambutanRows();
+      scheduleAutoSave();
+    }
+
+    function removeSambutanRow(idx) {
+      if (currentDoc.sambutan.length <= 1) {
+        currentDoc.sambutan[0] = { nama: '', jabatan: '', isi: '' };
+      } else {
+        currentDoc.sambutan.splice(idx, 1);
+      }
+      renderSambutanRows();
+      scheduleAutoSave();
+    }
+
+    // ==================== DAFTAR USULAN (POIN 9) ====================
+    function renderUsulanRows() {
+      const container = document.getElementById('usulan-list');
+      if (!Array.isArray(currentDoc.usulan) || currentDoc.usulan.length === 0) {
+        currentDoc.usulan = [{ isi: '', pengusul: '' }];
+      }
+
+      container.innerHTML = currentDoc.usulan.map((item, idx) => `
+        <div class="p-3.5 rounded-xl bg-slate-50/60 border border-slate-200 flex items-start gap-3">
+          <span class="w-7 h-7 mt-0.5 rounded-lg bg-navy-800 text-white text-xs font-bold flex items-center justify-center shrink-0">${idx + 1}</span>
+          <div class="flex-1 grid grid-cols-1 md:grid-cols-12 gap-2.5">
+            <div class="md:col-span-8">
+              <textarea rows="2" oninput="updateUsulanItem(${idx}, 'isi', this.value)"
+                placeholder="Tuliskan isi usulan / masukan ke-${idx + 1}..."
+                class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-navy-600/30 focus:border-navy-600 transition">${escapeHtml(item.isi)}</textarea>
+            </div>
+            <div class="md:col-span-4">
+              <input type="text" value="${escapeAttr(item.pengusul)}" oninput="updateUsulanItem(${idx}, 'pengusul', this.value)"
+                placeholder="Pengusul / Unsur (opsional)"
+                class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-navy-600/30 focus:border-navy-600 transition" />
+            </div>
+          </div>
+          <button onclick="removeUsulanRow(${idx})" class="w-8 h-8 mt-0.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition shrink-0" title="Hapus usulan">
+            <i class="fa-regular fa-trash-can"></i>
+          </button>
+        </div>
+      `).join('');
+    }
+
+    function updateUsulanItem(idx, field, val) {
+      if (!currentDoc.usulan[idx]) return;
+      currentDoc.usulan[idx][field] = val;
+      scheduleAutoSave();
+    }
+
+    function addUsulanRow() {
+      currentDoc.usulan.push({ isi: '', pengusul: '' });
+      renderUsulanRows();
+      scheduleAutoSave();
+    }
+
+    function removeUsulanRow(idx) {
+      if (currentDoc.usulan.length <= 1) {
+        currentDoc.usulan[0] = { isi: '', pengusul: '' };
+      } else {
+        currentDoc.usulan.splice(idx, 1);
+      }
+      renderUsulanRows();
+      scheduleAutoSave();
+    }
+
+    // ==================== LAMPIRAN FOTO DOKUMENTASI ====================
+    function renderFotoList() {
+      const container = document.getElementById('foto-list');
+      if (!container) return;
+      if (!Array.isArray(currentDoc.fotos)) currentDoc.fotos = [];
+
+      if (currentDoc.fotos.length === 0) {
+        container.className = 'grid grid-cols-1 gap-4';
+        container.innerHTML = `
+          <div class="text-center py-8 px-4 rounded-xl border-2 border-dashed border-slate-200 text-slate-400">
+            <i class="fa-regular fa-image text-3xl mb-2"></i>
+            <p class="text-xs sm:text-sm font-medium text-slate-600">Belum ada foto dokumentasi yang diunggah.</p>
+            <p class="text-[11px] mt-1">Klik tombol <span class="font-semibold">Pilih Foto</span> di kanan atas untuk menambahkan.</p>
+          </div>
+        `;
+        return;
+      }
+
+      container.className = 'grid grid-cols-1 sm:grid-cols-2 gap-4';
+      container.innerHTML = currentDoc.fotos.map((item, idx) => `
+        <div class="rounded-xl border border-slate-200 bg-slate-50/70 overflow-hidden flex flex-col">
+          <div class="relative bg-slate-200 h-44 flex items-center justify-center overflow-hidden">
+            <img src="${item.dataUrl}" alt="Foto ${idx + 1}" class="w-full h-full object-cover" />
+            <button onclick="removeFoto(${idx})" class="absolute top-2 right-2 w-8 h-8 rounded-lg bg-rose-600/90 hover:bg-rose-600 text-white text-xs shadow-sm transition flex items-center justify-center" title="Hapus foto">
+              <i class="fa-regular fa-trash-can"></i>
+            </button>
+            <span class="absolute bottom-2 left-2 px-2 py-0.5 rounded-md bg-slate-900/70 text-white text-[10px] font-semibold">
+              Foto ${idx + 1}
+            </span>
+          </div>
+          <div class="p-3">
+            <input type="text" value="${escapeAttr(item.caption || '')}" oninput="updateFotoCaption(${idx}, this.value)"
+              placeholder="Keterangan foto (mis: Suasana Rapat)"
+              class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs sm:text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-navy-600/30 focus:border-navy-600 transition" />
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function handleFotoUpload(event) {
+      const files = Array.from(event.target.files || []);
+      if (files.length === 0) return;
+
+      if (!Array.isArray(currentDoc.fotos)) currentDoc.fotos = [];
+      const maxTotal = 6;
+      const remaining = maxTotal - currentDoc.fotos.length;
+
+      if (remaining <= 0) {
+        showToast(`Maksimal ${maxTotal} foto lampiran agar ukuran penyimpanan tetap aman.`, 'error');
+        event.target.value = '';
+        return;
+      }
+
+      const selected = files.slice(0, remaining);
+      let processed = 0;
+
+      selected.forEach(file => {
+        if (!file.type.startsWith('image/')) {
+          processed++;
+          return;
+        }
+        compressImageFile(file, 900, 0.72, (dataUrl) => {
+          currentDoc.fotos.push({ dataUrl, caption: '' });
+          processed++;
+          if (processed === selected.length) {
+            renderFotoList();
+            scheduleAutoSave();
+            showToast(`${selected.length} foto berhasil ditambahkan.`, 'success');
+          }
+        });
+      });
+
+      event.target.value = '';
+    }
+
+    function compressImageFile(file, maxWidth, quality, callback) {
+      const reader = new FileReader();
+      reader.onload = function (e) {
+        const img = new Image();
+        img.onload = function () {
+          const canvas = document.createElement('canvas');
+          let width = img.width;
+          let height = img.height;
+          if (width > maxWidth) {
+            height = Math.round((height * maxWidth) / width);
+            width = maxWidth;
+          }
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, width, height);
+          callback(canvas.toDataURL('image/jpeg', quality));
+        };
+        img.onerror = function () {
+          callback(e.target.result);
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function updateFotoCaption(idx, val) {
+      if (!currentDoc.fotos[idx]) return;
+      currentDoc.fotos[idx].caption = val;
+      scheduleAutoSave();
+    }
+
+    function removeFoto(idx) {
+      if (!Array.isArray(currentDoc.fotos)) return;
+      currentDoc.fotos.splice(idx, 1);
+      renderFotoList();
+      scheduleAutoSave();
+    }
+
+    // ==================== EKSPOR KE WORD (.DOC) ====================
+    function exportToWord() {
+      renderPreview();
+      const paperHtml = document.getElementById('preview-paper').innerHTML;
+      const safeName = (currentDoc.namaKegiatan || 'Notulen_Rapat')
+        .trim()
+        .replace(/[^a-zA-Z0-9\s-_]/g, '')
+        .replace(/\s+/g, '_')
+        .slice(0, 60) || 'Notulen_Rapat';
+
+      const docContent = `
+        <html xmlns:o="urn:schemas-microsoft-com:office:office"
+              xmlns:w="urn:schemas-microsoft-com:office:word"
+              xmlns="http://www.w3.org/TR/REC-html40">
+        <head>
+          <meta charset="utf-8" />
+          <title>${escapeHtml(currentDoc.namaKegiatan || 'Notulen Rapat')}</title>
+          <style>
+            @page {
+              size: A4;
+              margin: 2cm 2cm 2cm 3cm;
+            }
+            body {
+              font-family: 'Calibri', 'Arial', sans-serif;
+              font-size: 11pt;
+              color: #111827;
+              line-height: 1.45;
+            }
+            h1 {
+              font-size: 16pt;
+              text-transform: uppercase;
+              margin: 0 0 4pt 0;
+              text-align: center;
+            }
+            h2 {
+              font-size: 11.5pt;
+              text-transform: uppercase;
+              color: #064e3b;
+              border-bottom: 1pt solid #94a3b8;
+              padding-bottom: 2pt;
+              margin: 14pt 0 6pt 0;
+            }
+            table {
+              width: 100%;
+              border-collapse: collapse;
+              margin-bottom: 10pt;
+            }
+            th, td {
+              padding: 4pt 6pt;
+              vertical-align: top;
+            }
+            img {
+              max-width: 100%;
+              height: auto;
+            }
+          </style>
+        </head>
+        <body>
+          ${paperHtml}
+        </body>
+        </html>
+      `;
+
+      const blob = new Blob(['\ufeff', docContent], { type: 'application/msword' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `${safeName}.doc`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+      showToast('File Word (.doc) berhasil diunduh.', 'success');
+    }
+
+    // ==================== NAVIGASI TAB ====================
+    function switchTab(tabName) {
+      ['form', 'preview', 'history'].forEach(t => {
+        const section = document.getElementById(`tab-${t}`);
+        const btn = document.getElementById(`tab-btn-${t}`);
+        if (t === tabName) {
+          section.classList.remove('hidden');
+          btn.className = 'tab-btn px-4 py-2.5 text-xs sm:text-sm font-semibold rounded-t-lg flex items-center gap-2 whitespace-nowrap bg-slate-50 text-navy-900';
+        } else {
+          section.classList.add('hidden');
+          btn.className = 'tab-btn px-4 py-2.5 text-xs sm:text-sm font-medium rounded-t-lg flex items-center gap-2 whitespace-nowrap text-slate-300 hover:text-white hover:bg-white/5';
+        }
+      });
+
+      if (tabName === 'preview') renderPreview();
+      if (tabName === 'history') renderHistoryList();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    // ==================== RIWAYAT / LOCALSTORAGE ====================
+    function saveCurrentNotulen(showFeedback = true) {
+      if (!currentDoc.namaKegiatan.trim()) {
+        showToast('Mohon isi Nama Kegiatan terlebih dahulu.', 'error');
+        document.getElementById('namaKegiatan').focus();
+        return;
+      }
+
+      if (!currentDoc.id) currentDoc.id = 'ntl_' + Date.now();
+      currentDoc.updatedAt = new Date().toISOString();
+
+      const copy = JSON.parse(JSON.stringify(currentDoc));
+      const existingIdx = historyList.findIndex(item => item.id === copy.id);
+      if (existingIdx >= 0) historyList[existingIdx] = copy;
+      else historyList.unshift(copy);
+
+      try {
+        localStorage.setItem(STORAGE_HISTORY_KEY, JSON.stringify(historyList));
+        localStorage.setItem(STORAGE_DRAFT_KEY, JSON.stringify(currentDoc));
+        updateHistoryBadge();
+        document.getElementById('current-doc-badge').textContent = 'Mengedit Riwayat';
+        if (showFeedback) showToast('Notulen berhasil disimpan ke riwayat.', 'success');
+      } catch (e) {
+        showToast('Gagal menyimpan ke penyimpanan lokal.', 'error');
+      }
+    }
+
+    function updateHistoryBadge() {
+      document.getElementById('history-count-badge').textContent = historyList.length;
+    }
+
+    function renderHistoryList() {
+      const container = document.getElementById('history-list');
+      if (historyList.length === 0) {
+        container.innerHTML = `
+          <div class="text-center py-12 text-slate-400">
+            <i class="fa-regular fa-folder-open text-4xl mb-3"></i>
+            <p class="text-sm font-medium text-slate-600">Belum ada riwayat notulen tersimpan.</p>
+            <p class="text-xs mt-1">Isi formulir lalu klik tombol <span class="font-semibold">Simpan</span> untuk menyimpannya di sini.</p>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = historyList.map(doc => {
+        let totalDiundang = 0, totalHadir = 0;
+        (doc.undangan || []).forEach(u => {
+          totalDiundang += Number(u.diundang) || 0;
+          totalHadir += Number(u.hadir) || 0;
+        });
+        const pct = totalDiundang > 0 ? Math.round((totalHadir / totalDiundang) * 100) : 0;
+        const isActive = currentDoc.id === doc.id;
+
+        return `
+          <div class="p-4 rounded-xl border ${isActive ? 'border-navy-600 bg-navy-50/40' : 'border-slate-200 bg-white'} hover:border-navy-300 transition flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div class="space-y-1">
+              <div class="flex flex-wrap items-center gap-2">
+                <h3 class="text-sm font-bold text-slate-800">${escapeHtml(doc.namaKegiatan || 'Tanpa Judul')}</h3>
+                ${isActive ? '<span class="px-2 py-0.5 text-[10px] font-semibold rounded-full bg-navy-800 text-white">Sedang Dibuka</span>' : ''}
+              </div>
+              <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500">
+                <span><i class="fa-regular fa-calendar mr-1"></i>${escapeHtml(doc.hari || '-')}, ${formatDateIndonesia(doc.tanggal)}</span>
+                <span><i class="fa-regular fa-clock mr-1"></i>${escapeHtml(doc.jamMulai || '--:--')} - ${escapeHtml(doc.jamSelesai || '--:--')}</span>
+                ${doc.tempatRapat ? `<span><i class="fa-solid fa-location-dot mr-1"></i>${escapeHtml(doc.tempatRapat)}</span>` : ''}
+                <span><i class="fa-solid fa-users mr-1"></i>Hadir ${totalHadir}/${totalDiundang} (${pct}%)</span>
+              </div>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <button onclick="loadNotulenById('${doc.id}', 'form')" class="px-3 py-1.5 rounded-lg bg-navy-800 hover:bg-navy-700 text-white text-xs font-medium transition">
+                <i class="fa-regular fa-pen-to-square mr-1"></i>Muat / Edit
+              </button>
+              <button onclick="loadNotulenById('${doc.id}', 'preview')" class="px-3 py-1.5 rounded-lg border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-medium transition">
+                <i class="fa-regular fa-eye mr-1"></i>Pratinjau
+              </button>
+              <button onclick="confirmDeleteNotulen('${doc.id}')" class="w-8 h-8 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition" title="Hapus">
+                <i class="fa-regular fa-trash-can"></i>
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function loadNotulenById(id, targetTab = 'form') {
+      const found = historyList.find(d => d.id === id);
+      if (!found) return;
+      currentDoc = JSON.parse(JSON.stringify(found));
+      try { localStorage.setItem(STORAGE_DRAFT_KEY, JSON.stringify(currentDoc)); } catch (e) {}
+      syncFormFromState();
+      switchTab(targetTab);
+      showToast('Notulen berhasil dimuat dari riwayat.', 'success');
+    }
+
+    function confirmDeleteNotulen(id) {
+      openConfirmModal('Hapus Notulen?', 'Notulen yang dihapus dari riwayat tidak dapat dikembalikan.', () => {
+        historyList = historyList.filter(d => d.id !== id);
+        if (currentDoc.id === id) {
+          currentDoc.id = null;
+          document.getElementById('current-doc-badge').textContent = 'Dokumen Baru';
+        }
+        try { localStorage.setItem(STORAGE_HISTORY_KEY, JSON.stringify(historyList)); } catch (e) {}
+        updateHistoryBadge();
+        renderHistoryList();
+        showToast('Notulen berhasil dihapus.', 'success');
+      });
+    }
+
+    function resetFormPrompt() {
+      openConfirmModal('Reset Formulir?', 'Seluruh isi formulir saat ini akan dikosongkan. Pastikan Anda sudah menekan Simpan jika ingin menyimpannya di riwayat.', () => {
+        currentDoc = createEmptyDoc();
+        try { localStorage.setItem(STORAGE_DRAFT_KEY, JSON.stringify(currentDoc)); } catch (e) {}
+        syncFormFromState();
+        switchTab('form');
+        showToast('Formulir telah direset.', 'success');
+      });
+    }
+
+    // ==================== PRATINJAU DOKUMEN RESMI ====================
+    function renderPreview() {
+      const paper = document.getElementById('preview-paper');
+
+      let totalDiundang = 0, totalHadir = 0;
+      const validUndangan = (currentDoc.undangan || []).filter(u => u.unsur.trim() || u.diundang > 0 || u.hadir > 0);
+      validUndangan.forEach(u => {
+        totalDiundang += Number(u.diundang) || 0;
+        totalHadir += Number(u.hadir) || 0;
+      });
+      const totalTidakHadir = Math.max(0, totalDiundang - totalHadir);
+      const totalPct = totalDiundang > 0 ? Math.round((totalHadir / totalDiundang) * 100) : 0;
+
+      const validRundown = (currentDoc.rundown || []).filter(r => r.waktu.trim() || r.agenda.trim() || r.pengisi.trim());
+      const validSambutan = (currentDoc.sambutan || []).filter(s => s && ((s.isi || '').trim() || (s.nama || '').trim() || (s.jabatan || '').trim()));
+      const validUsulan = (currentDoc.usulan || []).filter(u => u && (u.isi || '').trim());
+
+      const sambutanHtml = validSambutan.length > 0
+        ? validSambutan.map((s, i) => {
+            const title = [s.nama, s.jabatan].filter(Boolean).join(' — ');
+            return `
+              <div class="mb-4 page-break-inside-avoid">
+                <h2 class="text-sm font-bold uppercase tracking-wide text-navy-900 mb-1.5 border-b border-gold-400/70 pb-1">
+                  7.${i + 1} Sambutan ${i + 1}
+                </h2>
+                ${title ? `<p class="text-sm font-semibold text-slate-800 mb-1">Oleh: ${escapeHtml(title)}</p>` : ''}
+                <p class="text-sm text-slate-800 leading-relaxed whitespace-pre-line text-justify">${escapeHtml(s.isi || '-')}</p>
+              </div>
+            `;
+          }).join('')
+        : `
+          <div class="mb-5 page-break-inside-avoid">
+            <h2 class="text-sm font-bold uppercase tracking-wide text-navy-900 mb-1.5 border-b border-gold-400/70 pb-1">
+              7. Isi Sambutan
+            </h2>
+            <p class="text-sm text-slate-500 italic">-</p>
+          </div>
+        `;
+
+      paper.innerHTML = `
+        <!-- Kop / Judul -->
+        <div class="text-center border-b-4 border-double border-navy-900 pb-4 mb-6">
+          <h1 class="text-xl sm:text-2xl font-bold uppercase tracking-wider text-navy-900">Notulen Rapat</h1>
+          <p class="text-sm sm:text-base font-semibold text-slate-700 mt-1.5">${escapeHtml(currentDoc.namaKegiatan || '(Nama Kegiatan Belum Diisi)')}</p>
+        </div>
+
+        <!-- Poin 1 - 4 -->
+        <table class="w-full text-sm mb-6 border-collapse">
+          <tbody>
+            <tr>
+              <td class="py-1.5 w-48 font-semibold text-slate-700 align-top">1. Nama Kegiatan</td>
+              <td class="py-1.5 w-4 align-top">:</td>
+              <td class="py-1.5 font-medium">${escapeHtml(currentDoc.namaKegiatan || '-')}</td>
+            </tr>
+            <tr>
+              <td class="py-1.5 font-semibold text-slate-700 align-top">2. Hari / Tanggal</td>
+              <td class="py-1.5 align-top">:</td>
+              <td class="py-1.5">${escapeHtml(currentDoc.hari || '-')}, ${formatDateIndonesia(currentDoc.tanggal)}</td>
+            </tr>
+            <tr>
+              <td class="py-1.5 font-semibold text-slate-700 align-top">3. Waktu Pelaksanaan</td>
+              <td class="py-1.5 align-top">:</td>
+              <td class="py-1.5">Pukul ${escapeHtml(currentDoc.jamMulai || '--:--')} WIB s.d. ${escapeHtml(currentDoc.jamSelesai || '--:--')} WIB</td>
+            </tr>
+            <tr>
+              <td class="py-1.5 font-semibold text-slate-700 align-top">4. Tempat Rapat</td>
+              <td class="py-1.5 align-top">:</td>
+              <td class="py-1.5">${escapeHtml(currentDoc.tempatRapat || '-')}</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <!-- Poin 5: Undangan & Kehadiran -->
+        <div class="mb-6 page-break-inside-avoid">
+          <h2 class="text-sm font-bold uppercase tracking-wide text-navy-900 mb-2.5 border-b border-slate-300 pb-1">
+            5. Daftar Undangan dan Kehadiran
+          </h2>
+          <table class="w-full text-xs sm:text-sm border border-slate-400 border-collapse">
+            <thead>
+              <tr class="bg-slate-100 text-slate-800">
+                <th class="border border-slate-400 px-2 py-2 w-10 text-center">No</th>
+                <th class="border border-slate-400 px-3 py-2 text-left">Unsur / Instansi</th>
+                <th class="border border-slate-400 px-2 py-2 w-20 text-center">Diundang</th>
+                <th class="border border-slate-400 px-2 py-2 w-20 text-center">Hadir</th>
+                <th class="border border-slate-400 px-2 py-2 w-22 text-center">Tidak Hadir</th>
+                <th class="border border-slate-400 px-2 py-2 w-20 text-center">% Hadir</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${validUndangan.length > 0 ? validUndangan.map((u, i) => {
+                const d = Number(u.diundang) || 0;
+                const h = Number(u.hadir) || 0;
+                const th = Math.max(0, d - h);
+                const p = d > 0 ? Math.round((h / d) * 100) : 0;
+                return `
+                  <tr>
+                    <td class="border border-slate-400 px-2 py-1.5 text-center">${i + 1}</td>
+                    <td class="border border-slate-400 px-3 py-1.5">${escapeHtml(u.unsur || '-')}</td>
+                    <td class="border border-slate-400 px-2 py-1.5 text-center">${d}</td>
+                    <td class="border border-slate-400 px-2 py-1.5 text-center">${h}</td>
+                    <td class="border border-slate-400 px-2 py-1.5 text-center">${th}</td>
+                    <td class="border border-slate-400 px-2 py-1.5 text-center">${p}%</td>
+                  </tr>
+                `;
+              }).join('') : `
+                <tr><td colspan="6" class="border border-slate-400 px-3 py-3 text-center text-slate-400 italic">Belum ada data undangan.</td></tr>
+              `}
+            </tbody>
+            <tfoot>
+              <tr class="bg-slate-100 font-bold text-slate-900">
+                <td colspan="2" class="border border-slate-400 px-3 py-2 text-right">TOTAL KESELURUHAN</td>
+                <td class="border border-slate-400 px-2 py-2 text-center">${totalDiundang}</td>
+                <td class="border border-slate-400 px-2 py-2 text-center">${totalHadir}</td>
+                <td class="border border-slate-400 px-2 py-2 text-center">${totalTidakHadir}</td>
+                <td class="border border-slate-400 px-2 py-2 text-center">${totalPct}%</td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+
+        <!-- Poin 6: Rundown Acara -->
+        <div class="mb-6 page-break-inside-avoid">
+          <h2 class="text-sm font-bold uppercase tracking-wide text-navy-900 mb-2.5 border-b border-slate-300 pb-1">
+            6. Rundown Acara dan Pengisi
+          </h2>
+          <table class="w-full text-xs sm:text-sm border border-slate-400 border-collapse">
+            <thead>
+              <tr class="bg-slate-100 text-slate-800">
+                <th class="border border-slate-400 px-2 py-2 w-10 text-center">No</th>
+                <th class="border border-slate-400 px-3 py-2 w-32 text-left">Waktu / Jam</th>
+                <th class="border border-slate-400 px-3 py-2 text-left">Acara / Kegiatan</th>
+                <th class="border border-slate-400 px-3 py-2 w-48 text-left">Pengisi / Narasumber</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${validRundown.length > 0 ? validRundown.map((r, i) => `
+                <tr>
+                  <td class="border border-slate-400 px-2 py-1.5 text-center">${i + 1}</td>
+                  <td class="border border-slate-400 px-3 py-1.5">${escapeHtml(r.waktu || '-')}</td>
+                  <td class="border border-slate-400 px-3 py-1.5">${escapeHtml(r.agenda || '-')}</td>
+                  <td class="border border-slate-400 px-3 py-1.5">${escapeHtml(r.pengisi || '-')}</td>
+                </tr>
+              `).join('') : `
+                <tr><td colspan="4" class="border border-slate-400 px-3 py-3 text-center text-slate-400 italic">Belum ada data rundown acara.</td></tr>
+              `}
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Poin 7: Sambutan Dinamis -->
+        <div class="mb-5">
+          ${sambutanHtml}
+        </div>
+
+        <!-- Poin 8: Rapat Pembahasan -->
+        <div class="mb-5">
+          <h2 class="text-sm font-bold uppercase tracking-wide text-navy-900 mb-2 border-b border-slate-300 pb-1">
+            8. Rapat Pembahasan
+          </h2>
+          <p class="text-sm text-slate-800 leading-relaxed whitespace-pre-line text-justify">${escapeHtml(currentDoc.pembahasan || '-')}</p>
+        </div>
+
+        <!-- Poin 9: Usulan -->
+        <div class="mb-5 page-break-inside-avoid">
+          <h2 class="text-sm font-bold uppercase tracking-wide text-navy-900 mb-2 border-b border-slate-300 pb-1">
+            9. Usulan / Masukan Peserta
+          </h2>
+          ${validUsulan.length > 0 ? `
+            <ol class="list-decimal list-inside space-y-1.5 text-sm text-slate-800 leading-relaxed">
+              ${validUsulan.map(u => `<li class="pl-1">${escapeHtml(u.isi)}${u.pengusul ? ` <span class="text-slate-600 font-medium italic">(${escapeHtml(u.pengusul)})</span>` : ''}</li>`).join('')}
+            </ol>
+          ` : `<p class="text-sm text-slate-500 italic">-</p>`}
+        </div>
+
+        <!-- Poin 10: Hasil Rapat -->
+        <div class="mb-5 page-break-inside-avoid">
+          <h2 class="text-sm font-bold uppercase tracking-wide text-navy-900 mb-2 border-b border-slate-300 pb-1">
+            10. Hasil Rapat / Keputusan
+          </h2>
+          <p class="text-sm text-slate-800 leading-relaxed whitespace-pre-line text-justify">${escapeHtml(currentDoc.hasilRapat || '-')}</p>
+        </div>
+
+        <!-- Poin 11: Rekomendasi -->
+        <div class="mb-8 page-break-inside-avoid">
+          <h2 class="text-sm font-bold uppercase tracking-wide text-navy-900 mb-2 border-b border-slate-300 pb-1">
+            11. Rekomendasi Tindak Lanjut
+          </h2>
+          <p class="text-sm text-slate-800 leading-relaxed whitespace-pre-line text-justify">${escapeHtml(currentDoc.rekomendasi || '-')}</p>
+        </div>
+
+        <!-- Blok Tanda Tangan -->
+        <div class="grid grid-cols-2 gap-8 pt-6 mt-8 text-sm page-break-inside-avoid">
+          <!-- Kiri: Pimpinan Rapat -->
+          <div class="text-center">
+            <p class="text-slate-700">Mengetahui,</p>
+            <p class="font-semibold text-slate-900">Pimpinan Rapat</p>
+            ${currentDoc.pimpinanJabatan ? `<p class="text-xs text-slate-600 mt-0.5">${escapeHtml(currentDoc.pimpinanJabatan)}</p>` : ''}
+            <div class="h-16"></div>
+            <p class="font-bold text-slate-900 ${currentDoc.pimpinanNama ? 'underline underline-offset-4' : ''}">
+              ${currentDoc.pimpinanNama ? escapeHtml(currentDoc.pimpinanNama) : '( ........................................ )'}
+            </p>
+          </div>
+
+          <!-- Kanan: Notulen -->
+          <div class="text-center">
+            <p class="text-slate-700">${formatDateIndonesia(currentDoc.tanggal)}</p>
+            <p class="font-semibold text-slate-900">Notulen</p>
+            ${currentDoc.notulenJabatan ? `<p class="text-xs text-slate-600 mt-0.5">${escapeHtml(currentDoc.notulenJabatan)}</p>` : ''}
+            <div class="h-16"></div>
+            <p class="font-bold text-slate-900 ${currentDoc.notulenNama ? 'underline underline-offset-4' : ''}">
+              ${currentDoc.notulenNama ? escapeHtml(currentDoc.notulenNama) : '( ........................................ )'}
+            </p>
+          </div>
+        </div>
+
+        ${Array.isArray(currentDoc.fotos) && currentDoc.fotos.length > 0 ? `
+          <!-- Halaman Lampiran Foto Dokumentasi -->
+          <div class="mt-10 pt-6 border-t-2 border-dashed border-slate-300 page-break-before">
+            <div class="text-center mb-5">
+              <h2 class="text-base font-bold uppercase tracking-wider text-navy-900">Lampiran: Dokumentasi Kegiatan</h2>
+              <p class="text-xs text-slate-600 mt-0.5">${escapeHtml(currentDoc.namaKegiatan || '')}</p>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
+              ${currentDoc.fotos.map((f, i) => `
+                <figure class="border border-slate-300 rounded-lg p-2.5 bg-white page-break-inside-avoid">
+                  <img src="${f.dataUrl}" alt="Dokumentasi ${i + 1}" class="w-full h-52 object-cover rounded border border-slate-200" />
+                  <figcaption class="text-xs text-slate-700 text-center mt-2 font-medium">
+                    Gambar ${i + 1}${f.caption ? ': ' + escapeHtml(f.caption) : ''}
+                  </figcaption>
+                </figure>
+              `).join('')}
+            </div>
+          </div>
+        ` : ''}
+      `;
+    }
+
+    // ==================== SALIN RINGKASAN (WHATSAPP/EMAIL) ====================
+    function copySummaryToClipboard() {
+      let totalDiundang = 0, totalHadir = 0;
+      (currentDoc.undangan || []).forEach(u => {
+        totalDiundang += Number(u.diundang) || 0;
+        totalHadir += Number(u.hadir) || 0;
+      });
+      const totalTidakHadir = Math.max(0, totalDiundang - totalHadir);
+      const pct = totalDiundang > 0 ? Math.round((totalHadir / totalDiundang) * 100) : 0;
+
+      const lines = [];
+      lines.push(`*NOTULEN RAPAT*`);
+      lines.push(`*${currentDoc.namaKegiatan || '-'}*`);
+      lines.push('');
+      lines.push(`*1. Hari/Tanggal:* ${currentDoc.hari || '-'}, ${formatDateIndonesia(currentDoc.tanggal)}`);
+      lines.push(`*2. Waktu:* ${currentDoc.jamMulai || '--:--'} - ${currentDoc.jamSelesai || '--:--'} WIB`);
+      lines.push(`*3. Tempat:* ${currentDoc.tempatRapat || '-'}`);
+      lines.push(`*4. Kehadiran:* Hadir ${totalHadir} dari ${totalDiundang} undangan (${pct}%) | Tidak Hadir: ${totalTidakHadir}`);
+
+      const validUndangan = (currentDoc.undangan || []).filter(u => u.unsur.trim());
+      validUndangan.forEach(u => {
+        lines.push(`   - ${u.unsur}: ${u.hadir || 0}/${u.diundang || 0} orang`);
+      });
+
+      const validRundown = (currentDoc.rundown || []).filter(r => r.agenda.trim());
+      if (validRundown.length > 0) {
+        lines.push('');
+        lines.push(`*5. Rundown Acara:*`);
+        validRundown.forEach((r, i) => {
+          lines.push(`   ${i + 1}. ${r.waktu ? '[' + r.waktu + '] ' : ''}${r.agenda}${r.pengisi ? ' (' + r.pengisi + ')' : ''}`);
+        });
+      }
+
+      const validSambutan = (currentDoc.sambutan || []).filter(s => s && (s.isi || '').trim());
+      if (validSambutan.length > 0) {
+        validSambutan.forEach((s, i) => {
+          const sTitle = [s.nama, s.jabatan].filter(Boolean).join(' - ');
+          lines.push('');
+          lines.push(`*${6 + i}. Sambutan ${i + 1}${sTitle ? ' (' + sTitle + ')' : ''}:*`);
+          lines.push(s.isi.trim());
+        });
+      }
+
+      if (currentDoc.pembahasan.trim()) {
+        lines.push('');
+        lines.push(`*Rapat Pembahasan:*`);
+        lines.push(currentDoc.pembahasan.trim());
+      }
+
+      const validUsulan = (currentDoc.usulan || []).filter(u => u && (u.isi || '').trim());
+      if (validUsulan.length > 0) {
+        lines.push('');
+        lines.push(`*Usulan:*`);
+        validUsulan.forEach((u, i) => {
+          lines.push(`   ${i + 1}. ${u.isi.trim()}${u.pengusul ? ' (' + u.pengusul.trim() + ')' : ''}`);
+        });
+      }
+
+      if (currentDoc.hasilRapat.trim()) {
+        lines.push('');
+        lines.push(`*Hasil Rapat:*`);
+        lines.push(currentDoc.hasilRapat.trim());
+      }
+
+      if (currentDoc.rekomendasi.trim()) {
+        lines.push('');
+        lines.push(`*Rekomendasi:*`);
+        lines.push(currentDoc.rekomendasi.trim());
+      }
+
+      if (currentDoc.pimpinanNama.trim() || currentDoc.notulenNama.trim()) {
+        lines.push('');
+        lines.push(`*Pimpinan Rapat:* ${currentDoc.pimpinanNama || '-'}${currentDoc.pimpinanJabatan ? ' (' + currentDoc.pimpinanJabatan + ')' : ''}`);
+        lines.push(`*Notulen:* ${currentDoc.notulenNama || '-'}${currentDoc.notulenJabatan ? ' (' + currentDoc.notulenJabatan + ')' : ''}`);
+      }
+
+      const textarea = document.createElement('textarea');
+      textarea.value = lines.join('\n');
+      textarea.style.position = 'fixed';
+      textarea.style.left = '-9999px';
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        document.execCommand('copy');
+        showToast('Ringkasan berhasil disalin! Siap ditempel ke WhatsApp/Email.', 'success');
+      } catch (e) {
+        showToast('Gagal menyalin teks.', 'error');
+      }
+      document.body.removeChild(textarea);
+    }
+
+    // ==================== CONTOH DATA ====================
+    function fillExampleData() {
+      const tgl = currentDoc.tanggal || '2026-12-23';
+      currentDoc = {
+        id: null,
+        updatedAt: new Date().toISOString(),
+        namaKegiatan: 'Rapat Koordinasi Persiapan Kegiatan & Evaluasi Program Triwulan IV',
+        tanggal: tgl,
+        hari: getDayNameFromISO(tgl),
+        jamMulai: '09:00',
+        jamSelesai: '12:00',
+        tempatRapat: 'Aula Utama Kantor Kecamatan / Zoom Meeting',
+        undangan: [
+          { unsur: 'Pimpinan & Pengurus Inti', diundang: 5, hadir: 5 },
+          { unsur: 'Perwakilan Divisi Program', diundang: 10, hadir: 9 },
+          { unsur: 'Perwakilan Mitra / Tamu Undangan', diundang: 8, hadir: 6 }
+        ],
+        rundown: [
+          { waktu: '09.00 - 09.15', agenda: 'Registrasi dan Pembukaan', pengisi: 'Sekretariat' },
+          { waktu: '09.15 - 09.45', agenda: 'Sambutan 1 & Sambutan 2', pengisi: 'Ketua Panitia & Pimpinan Rapat' },
+          { waktu: '09.45 - 11.15', agenda: 'Pemaparan & Diskusi Pembahasan', pengisi: 'Koordinator Program' },
+          { waktu: '11.15 - 11.45', agenda: 'Perumusan Hasil & Rekomendasi', pengisi: 'Moderator / Notulen' },
+          { waktu: '11.45 - 12.00', agenda: 'Penutup dan Doa', pengisi: 'MC' }
+        ],
+        sambutan: [
+          {
+            nama: 'Drs. Ahmad Fauzi',
+            jabatan: 'Ketua Panitia',
+            isi: 'Menyampaikan terima kasih atas kehadiran seluruh undangan. Rapat koordinasi ini bertujuan menyamakan persepsi terkait evaluasi capaian triwulan IV sekaligus mematangkan rencana kerja awal tahun mendatang.'
+          },
+          {
+            nama: 'Ir. Siti Rahmawati, M.Si.',
+            jabatan: 'Pimpinan Rapat',
+            isi: 'Menekankan pentingnya sinergi antarunsur, transparansi pelaporan, serta ketepatan waktu dalam menindaklanjuti setiap program prioritas yang telah disepakati bersama.'
+          }
+        ],
+        pembahasan: 'Pembahasan berfokus pada tiga poin utama:\n1. Evaluasi serapan kegiatan dan kendala teknis di lapangan selama satu triwulan terakhir.\n2. Penyesuaian jadwal pelaksanaan agenda akhir tahun agar tidak berbenturan dengan libur nasional.\n3. Penguatan sistem dokumentasi dan pelaporan digital agar lebih cepat diakses oleh seluruh unsur.',
+        usulan: [
+          { isi: 'Membentuk tim kecil khusus untuk percepatan penyelesaian laporan akhir tahun.', pengusul: 'Divisi Program' },
+          { isi: 'Menjadwalkan rapat evaluasi rutin secara daring setiap awal bulan.', pengusul: 'Perwakilan Mitra' }
+        ],
+        hasilRapat: '1. Laporan evaluasi triwulan IV diterima dengan beberapa catatan perbaikan teknis.\n2. Jadwal puncak kegiatan akhir tahun ditetapkan sesuai usulan tim program.\n3. Mulai awal tahun depan, seluruh notulen dan dokumentasi rapat wajib menggunakan format digital standar.',
+        rekomendasi: '1. Setiap koordinator divisi diharapkan menyerahkan draf rencana tindak lanjut paling lambat H+5 setelah rapat.\n2. Sekretariat segera mendistribusikan notulen rapat ini kepada seluruh unsur yang diundang maupun yang berhalangan hadir.',
+        pimpinanNama: 'Ir. Siti Rahmawati, M.Si.',
+        pimpinanJabatan: 'Kepala Bagian / Pimpinan Rapat',
+        notulenNama: 'Budi Santoso, S.Kom.',
+        notulenJabatan: 'Sekretaris / Notulis',
+        fotos: []
+      };
+      syncFormFromState();
+      scheduleAutoSave();
+      showToast('Contoh data lengkap berhasil dimuat.', 'success');
+    }
+
+    // ==================== UTILITAS UI ====================
+    function showToast(message, type = 'success') {
+      const toast = document.getElementById('toast');
+      const icon = document.getElementById('toast-icon');
+      document.getElementById('toast-message').textContent = message;
+      icon.className = type === 'error'
+        ? 'fa-solid fa-circle-exclamation text-rose-400'
+        : 'fa-solid fa-circle-check text-emerald-400';
+      toast.classList.remove('hidden');
+      setTimeout(() => toast.classList.add('hidden'), 2800);
+    }
+
+    function openConfirmModal(title, desc, onConfirm) {
+      document.getElementById('confirm-title').textContent = title;
+      document.getElementById('confirm-desc').textContent = desc;
+      confirmCallback = onConfirm;
+      const modal = document.getElementById('confirm-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeConfirmModal() {
+      const modal = document.getElementById('confirm-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      confirmCallback = null;
+    }
+
+    document.getElementById('confirm-ok-btn').addEventListener('click', () => {
+      if (typeof confirmCallback === 'function') confirmCallback();
+      closeConfirmModal();
+    });
+
+    function escapeHtml(str) {
+      if (str === null || str === undefined) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    function escapeAttr(str) {
+      return escapeHtml(str);
+    }
+
+    // Pendaftaran Service Worker agar aplikasi bisa diinstall (PWA)
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+
+    window.addEventListener('DOMContentLoaded', initApp);
+  </script>
+</body>
+</html>
